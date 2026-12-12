@@ -596,3 +596,6 @@ html, body {
         transition-duration: 0.01ms !important;
     }
 }
+
+.game2048 [data-members-only][hidden],
+.game2048 [data-guests-only][hidden] { display: none; }

@@ -56,12 +56,14 @@ fun/game2048/
 │   └── app.js         # Game logic
 ├── css/
 │   └── app.css        # Styling
-└── db/
-    └── migrations/
-        └── 0001_init.sql  # Database schema
+└── dbinit/
+    └── 0001_init.sql  # Database schema
 ```
 
 ## API Endpoints
+
+Panchan Club keeps `/fun/game2048/` as the game address. Use `FunAuth.fetch` for submit and history. These require membership. The leaderboard is public. Each UUID is stored as 32 hex digits.
+
 
 ### Submit Score
 ```http
@@ -90,7 +92,7 @@ GET /fun/game2048/api/game.php?action=history&limit=10
 ## Development
 
 ### Local Setup
-1. Ensure Docker stack is running (`docker compose up`)
+1. Serve the workspace root with PHP and a local MariaDB instance (`php -S localhost:8000`).
 2. Navigate to `http://localhost:8000/fun/game2048/`
 3. Database schema is **auto-initialized** on first API call
 
@@ -101,13 +103,6 @@ The database schema is automatically created when the API is first accessed. No 
 - On first API call, `ensureDatabaseSchema()` checks if `game2048_scores` table exists
 - If missing, automatically runs `dbinit/0001_init.sql`
 - Logs success/failure to PHP error log
-
-**Manual migration (optional):**
-```bash
-# Only needed if auto-migration fails
-docker compose exec db mariadb -u ciiwol -p ciiwol
-source /var/www/html/fun/game2048/dbinit/0001_init.sql
-```
 
 ### DB Init Quickstart
 1) Apply once:

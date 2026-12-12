@@ -31,28 +31,29 @@ if (function_exists('fun_service_require_enabled')) {
     fun_service_require_enabled('game2048');
 }
 
-// Get current user from Gnuboard7
-$sessionUser = function_exists('g7CurrentUser') ? g7CurrentUser() : ['loggedIn' => false];
-$isLoggedIn = !empty($sessionUser['loggedIn']);
+$serviceConfig = require __DIR__ . '/config/service.php';
+$version = rawurlencode($serviceConfig['version']);
 ?>
 <!DOCTYPE html>
 <html lang="ko">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="고전 2048 퍼즐 게임. 최단 시간 기록에 도전하세요!" />
-    <title>2048 Game - 1q2w.kr</title>
+    <title>2048 · Panchan Club</title>
+    <link rel="canonical" href="https://1q2w.kr/fun/game2048/" />
+    <meta property="og:title" content="2048 · Panchan Club" />
+    <meta property="og:description" content="같은 숫자를 합쳐 2048까지, 몇 수 만에 해낼까요?" />
+    <meta property="og:image" content="https://1q2w.kr/fun/game2048/assets/cover.png" />
 
-    <!-- Shared styles -->
-    <link rel="stylesheet" href="/fun/common/header.css?v=1.0" />
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js" crossorigin="anonymous"></script>
 
     <!-- Service styles -->
-    <link rel="stylesheet" href="/fun/game2048/css/app.css?v=1.1" />
+    <link rel="stylesheet" href="/fun/game2048/css/app.css?v=<?= $version ?>" />
 </head>
 <body class="game2048">
 <?php
 // Shared header integration
+$isPanchanGame = true;
 $brand = '1q2w.kr';
 $home = '/';
 $service = '2048';
@@ -138,15 +139,12 @@ foreach ($headerPaths as $path) {
         </div>
     </div>
 
-    <?php if ($isLoggedIn): ?>
-    <!-- Personal history (logged-in users only) -->
-    <div class="game2048__history">
+    <div class="game2048__history" data-members-only hidden>
         <h2 class="game2048__section-title">내 기록</h2>
         <div class="game2048__history-content" data-history>
             <div class="game2048__loading">기록을 불러오는 중...</div>
         </div>
     </div>
-    <?php endif; ?>
 </main>
 
 <section class="oneq2w-ad" data-oneq2w-ad data-ad-slot-key="fun_main" aria-label="광고">
@@ -183,38 +181,22 @@ foreach ($headerPaths as $path) {
             </div>
         </div>
 
-        <?php if ($isLoggedIn): ?>
-        <div class="game2048__modal-actions">
-            <button class="game2048__btn game2048__btn--primary" data-submit-score>
-                기록 제출
-            </button>
-            <button class="game2048__btn game2048__btn--secondary" data-continue>
-                계속 플레이
-            </button>
-        </div>
-        <?php else: ?>
-        <div class="game2048__modal-message game2048__modal-message--info">
+        <div class="game2048__modal-message game2048__modal-message--info" data-guests-only>
             로그인하시면 순위표에 기록을 등록할 수 있습니다.
         </div>
         <div class="game2048__modal-actions">
-            <a href="/login" class="game2048__btn game2048__btn--primary">
-                로그인
-            </a>
-            <button class="game2048__btn game2048__btn--secondary" data-continue>
-                계속 플레이
-            </button>
+            <button class="game2048__btn game2048__btn--primary" data-submit-score data-members-only hidden>기록 제출</button>
+            <a href="/login" class="game2048__btn game2048__btn--primary" data-guests-only>로그인</a>
+            <button class="game2048__btn game2048__btn--secondary" data-continue>계속 플레이</button>
         </div>
-        <?php endif; ?>
     </div>
 </div>
 
 <!-- Screen reader announcements -->
 <div role="status" aria-live="polite" class="visually-hidden" data-sr-announce></div>
 
-<!-- Shared scripts -->
-<script src="/fun/common/header.js" defer></script>
 
 <!-- Game scripts -->
-<script src="/fun/game2048/js/app.js?v=1.1" defer></script>
+<script src="/fun/game2048/js/app.js?v=<?= $version ?>" defer></script>
 </body>
 </html>

@@ -291,7 +291,7 @@
                 'game2048__board--slide-down',
             ];
 
-            this.isLoggedIn = window.__FUN_AUTH_STATE__?.loggedIn || false;
+            this.isLoggedIn = false;
 
             this.init();
         }
@@ -300,9 +300,15 @@
             this.setupEventListeners();
             this.render();
             this.loadLeaderboard();
-            if (this.isLoggedIn) {
-                this.loadHistory();
-            }
+            const updateAuth = (state) => {
+                this.isLoggedIn = !!state?.loggedIn;
+                document.querySelectorAll('[data-members-only]').forEach(el => el.hidden = !this.isLoggedIn);
+                document.querySelectorAll('[data-guests-only]').forEach(el => el.hidden = this.isLoggedIn);
+                document.querySelector('[data-history]').replaceChildren();
+                if (this.isLoggedIn) this.loadHistory();
+            };
+            updateAuth(window.__FUN_AUTH_STATE__);
+            document.addEventListener('fun:auth-state', event => updateAuth(event.detail));
         }
 
         setupEventListeners() {
@@ -463,14 +469,14 @@
         }
 
         async submitScore() {
-            if (this.game.scoreSubmitted) {
+            if (!this.isLoggedIn || this.game.scoreSubmitted) {
                 return;
             }
 
             const timeMs = Math.floor(this.game.winTime);
 
             try {
-                const response = await fetch('/fun/game2048/api/game.php', {
+                const response = await window.FunAuth.fetch('/fun/game2048/api/game.php', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -520,7 +526,7 @@
             const container = document.querySelector('[data-leaderboard]');
 
             try {
-                const response = await fetch('/fun/game2048/api/game.php?action=leaderboard&limit=10');
+                const response = await window.FunAuth.fetch('/fun/game2048/api/game.php?action=leaderboard&limit=10');
                 const data = await response.json();
 
                 if (data.ok && data.scores.length > 0) {
@@ -535,12 +541,14 @@
         }
 
         async loadHistory() {
+            const account = window.__FUN_AUTH_STATE__;
             const container = document.querySelector('[data-history]');
             if (!container) return;
 
             try {
-                const response = await fetch('/fun/game2048/api/game.php?action=history&limit=5');
+                const response = await window.FunAuth.fetch('/fun/game2048/api/game.php?action=history&limit=5');
                 const data = await response.json();
+                if (account !== window.__FUN_AUTH_STATE__) return;
 
                 if (data.ok && data.scores.length > 0) {
                     container.innerHTML = this.renderScoreTable(data.scores, false);

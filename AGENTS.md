@@ -1,36 +1,24 @@
 # AGENTS.md - 2048 Game Development Guide
 
-Development workflow and patterns for working on the 2048 game service.
+## Panchan Club
+
+Read `docs/panchan/STANDARDS.md` and `docs/panchan/VERSION` in this checkout. With the workspace, also apply parent instructions and check the snapshot using `python3 ../panchan/tools/game.py sync-standards --check game2048`. Standalone work uses the committed snapshot.
+
+Preserve the canonical address and member IDs. Use `FunAuth.fetch` for APIs and clear account UI on authentication changes. Run `php -l index.php`, `php -l api/game.php` and `node --check js/app.js`. List runtime assets in `web-assets.json`. Verify the staged files before running any manual deployment.
+
 
 ## Development Environment
 
 ### Local Setup
-```bash
-# Start Docker stack
-docker compose up -d
 
-# Access service
-http://localhost:8000/fun/game2048/
-
-# View logs
-docker compose logs -f web
-```
+Run the PHP service from the full Fun workspace with a local database. See `docs/panchan.md` at the workspace root for isolated tests.
 
 ## Service Status Guard
 - `index.php` and `api/game.php` must call `fun_service_require_enabled('game2048')` from `fun/common/service/guard.php` so `operating`/`construction`/`blocked` states apply.
 
-### Database Migration
-```bash
-# Connect to DB container
-docker compose exec db mariadb -u ciiwol -p ciiwol
+### Database
 
-# Run migration
-source /var/www/html/fun/game2048/dbinit/0001_init.sql
-
-# Verify table
-SHOW TABLES LIKE 'game2048_scores';
-DESCRIBE game2048_scores;
-```
+The API initializes missing tables from `dbinit/0001_init.sql`. Validate 36-character UUIDs and store the compact 32 hex digits for compatibility. Reject duplicates in either representation.
 
 ## Code Patterns
 
@@ -64,7 +52,7 @@ async function callAPI(action, data = null) {
         options.body = JSON.stringify({ action, ...data });
     }
 
-    const response = await fetch(url, options);
+    const response = await window.FunAuth.fetch(url, options);
     return response.json();
 }
 ```
@@ -166,8 +154,7 @@ LIMIT 10;
 # Check db.php exists
 ls -la fun/common/db.php
 
-# Verify credentials in .env
-cat .env | grep DB_
+# Verify local DB environment settings without displaying secret values.
 ```
 
 ### Issue: "Session token not unique"
@@ -224,12 +211,12 @@ SHOW INDEX FROM game2048_scores;
 
 Before deploying changes:
 
-- [ ] Test locally in Docker
+- [ ] Test against a local disposable database
 - [ ] Verify guest play works
 - [ ] Verify logged-in play works
 - [ ] Check leaderboard loads
 - [ ] Check personal history loads
-- [ ] Test mobile viewport (no zoom, no scroll)
+- [ ] Test swipe controls, page zoom and small screen layout
 - [ ] Verify dark mode
 - [ ] Run database migration if schema changed
 - [ ] Update version in `config/service.php`
@@ -237,48 +224,7 @@ Before deploying changes:
 
 ## Git Workflow
 
-```bash
-# Make changes
-git add fun/game2048/
-
-# Commit with descriptive message
-git commit -m "feat(game2048): Add sound effects on tile merge"
-
-# Push to remote
-git push origin main
-
-# GitHub Actions will auto-deploy to /www/fun/game2048/
-```
-
-## Troubleshooting Production Issues
-
-### Check Deployed Files
-```bash
-# SSH to production server
-ls -la /www/fun/game2048/
-
-# Verify file permissions
-chmod 644 /www/fun/game2048/index.php
-chmod 644 /www/fun/game2048/api/game.php
-chmod 755 /www/fun/game2048/js/
-chmod 755 /www/fun/game2048/css/
-```
-
-### Check PHP Logs
-```bash
-# View PHP error log
-tail -f /var/log/php/error.log
-
-# Or in Docker:
-docker compose logs -f web | grep game2048
-```
-
-### Check Database Connection
-```php
-// Add to api/game.php for debugging
-error_log('DB connection: ' . ($conn ? 'OK' : 'FAILED'));
-error_log('Member SRL: ' . $memberSrl);
-```
+Commit and push inside the game repository, then update the workspace submodule pointer. Deployment is a separate manual workflow. Review the PHP server logs for errors without printing tokens or identity data.
 
 ## Code Style Guidelines
 

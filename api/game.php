@@ -9,6 +9,7 @@
  */
 
 header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: private, no-store');
 
 // Enable error reporting for development
 ini_set('display_errors', 0);
@@ -95,6 +96,9 @@ try {
 
         switch ($action) {
             case 'submit':
+                if (!$isLoggedIn || !$memberSrl) {
+                    jsonError('not_logged_in', 'Login required', 401);
+                }
                 handleSubmit($conn, $payload, $memberSrl);
                 break;
 
@@ -136,7 +140,7 @@ function handleSubmit($conn, $payload, $memberSrl) {
     $moveCount = (int)($payload['moveCount'] ?? 0);
     $finalBoard = $payload['finalBoard'] ?? null;
 
-    if (strlen($sessionToken) !== 36) {
+    if (!is_string($sessionToken) || strlen($sessionToken) !== 36) {
         throw new RuntimeException('INVALID_SESSION_TOKEN');
     }
 
@@ -161,7 +165,6 @@ function handleSubmit($conn, $payload, $memberSrl) {
         }
         if (in_array(2048, $row, true)) {
             $has2048 = true;
-            break;
         }
     }
 
@@ -169,12 +172,19 @@ function handleSubmit($conn, $payload, $memberSrl) {
         throw new RuntimeException('NO_2048_TILE');
     }
 
+    // Store a canonical UUID without separators. Existing CHAR(32) tables need no migration.
+    if (!preg_match('/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/iD', $sessionToken)) {
+        throw new RuntimeException('INVALID_SESSION_TOKEN');
+    }
+    $legacyToken = $sessionToken;
+    $sessionToken = strtolower(str_replace('-', '', $sessionToken));
+
     // Generate identity hash
-    $identityHash = hash('sha256', $memberSrl ? ('member_' . $memberSrl) : ('guest_' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown') . ($_SERVER['HTTP_USER_AGENT'] ?? '')));
+    $identityHash = hash('sha256', 'member_' . $memberSrl);
 
     // Check for duplicate session token
-    $stmt = $conn->prepare("SELECT score_id FROM game2048_scores WHERE session_token = ?");
-    $stmt->bind_param('s', $sessionToken);
+    $stmt = $conn->prepare("SELECT score_id FROM game2048_scores WHERE session_token IN (?, ?)");
+    $stmt->bind_param('ss', $sessionToken, $legacyToken);
     $stmt->execute();
     $result = $stmt->get_result();
 
@@ -191,7 +201,7 @@ function handleSubmit($conn, $payload, $memberSrl) {
         VALUES (?, ?, ?, ?, ?, ?, NOW())"
     );
 
-    $stmt->bind_param('isssis', $memberSrl, $identityHash, $sessionToken, $completionTimeMs, $moveCount, $finalBoardJson);
+    $stmt->bind_param('issiis', $memberSrl, $identityHash, $sessionToken, $completionTimeMs, $moveCount, $finalBoardJson);
 
     if (!$stmt->execute()) {
         throw new RuntimeException('INSERT_FAILED');
@@ -205,14 +215,14 @@ function handleSubmit($conn, $payload, $memberSrl) {
     if ($memberSrl) {
         // Get rank
         $stmt = $conn->prepare(
-            "SELECT COUNT(*) as rank FROM game2048_scores
+            "SELECT COUNT(*) AS position_count FROM game2048_scores
             WHERE member_srl IS NOT NULL
             AND (completion_time_total_ms < ? OR (completion_time_total_ms = ? AND move_count < ?))"
         );
         $stmt->bind_param('iii', $completionTimeMs, $completionTimeMs, $moveCount);
         $stmt->execute();
         $rankData = $stmt->get_result()->fetch_assoc();
-        $rank = (int)$rankData['rank'] + 1;
+        $rank = (int)$rankData['position_count'] + 1;
 
         // Get total entries
         $stmt = $conn->prepare("SELECT COUNT(*) as total FROM game2048_scores WHERE member_srl IS NOT NULL");
@@ -250,7 +260,7 @@ function handleLeaderboard($conn, $params) {
                 s.completion_time_total_ms,
                 s.move_count,
                 s.created_at,
-                COALESCE(NULLIF(u.nickname, ''), NULLIF(u.name, ''), u.email, '익명') AS nickname
+                COALESCE(NULLIF(u.nickname, ''), NULLIF(u.name, ''), '익명') AS nickname
             FROM game2048_scores s
             LEFT JOIN $usersTable u ON s.member_srl = u.id
             WHERE s.member_srl IS NOT NULL
@@ -289,8 +299,7 @@ function funApiG7UsersTable(): string
  */
 function handleHistory($conn, $memberSrl, $params) {
     if (!$memberSrl) {
-        jsonSuccess(['scores' => []]);
-        return;
+        jsonError('not_logged_in', 'Login required', 401);
     }
 
     $limit = min(50, max(1, (int)($params['limit'] ?? 10)));
