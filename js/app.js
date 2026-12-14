@@ -475,6 +475,7 @@
 
             const timeMs = Math.floor(this.game.winTime);
 
+            const account = window.__FUN_AUTH_STATE__;
             try {
                 const response = await window.FunAuth.fetch('/fun/game2048/api/game.php', {
                     method: 'POST',
@@ -492,6 +493,7 @@
                 });
 
                 const data = await response.json();
+                if (account !== window.__FUN_AUTH_STATE__) return;
 
                 if (data.ok) {
                     this.game.scoreSubmitted = true;
@@ -517,6 +519,7 @@
                     alert('기록 제출 실패: ' + (data.message || data.error));
                 }
             } catch (err) {
+                if (account !== window.__FUN_AUTH_STATE__) return;
                 console.error('Score submission error:', err);
                 alert('기록 제출 중 오류가 발생했습니다.');
             }
@@ -556,6 +559,7 @@
                     container.innerHTML = '<div class="game2048__empty">플레이 기록이 없습니다.</div>';
                 }
             } catch (err) {
+                if (account !== window.__FUN_AUTH_STATE__) return;
                 console.error('History load error:', err);
                 container.innerHTML = '<div class="game2048__error">기록을 불러올 수 없습니다.</div>';
             }

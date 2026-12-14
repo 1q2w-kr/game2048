@@ -186,7 +186,7 @@ foreach ($headerPaths as $path) {
         </div>
         <div class="game2048__modal-actions">
             <button class="game2048__btn game2048__btn--primary" data-submit-score data-members-only hidden>기록 제출</button>
-            <a href="/login" class="game2048__btn game2048__btn--primary" data-guests-only>로그인</a>
+            <a data-fun-login href="<?= htmlspecialchars($funLoginHref ?? '/login', ENT_QUOTES, 'UTF-8') ?>" class="game2048__btn game2048__btn--primary" data-guests-only>로그인</a>
             <button class="game2048__btn game2048__btn--secondary" data-continue>계속 플레이</button>
         </div>
     </div>
@@ -197,6 +197,6 @@ foreach ($headerPaths as $path) {
 
 
 <!-- Game scripts -->
-<script src="/fun/game2048/js/app.js?v=<?= $version ?>" defer></script>
+<script src="/fun/game2048/js/app.js?v=<?= $version ?>&amp;t=<?= filemtime(__DIR__ . '/js/app.js') ?>" defer></script>
 </body>
 </html>
